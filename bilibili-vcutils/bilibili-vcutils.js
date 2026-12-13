@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BV2AV + 视频统计
 // @description  支持 Safari | 干净 URL | 视频统计 | V 家成就
-// @version      3.2.2
+// @version      3.3.0
 // @license      MIT
 // @author       Joseph Chris <me@josephcz.com>
 // @icon         https://www.bilibili.com/favicon.ico
@@ -131,11 +131,14 @@ VCUtil.URL = {
     StandardizeAllUrl: function () {
         const links = Array.from(document.querySelectorAll('a[href]'));
         links.forEach(link => {
-            const pathname = new URL(link.href).pathname;
+            const url = new URL(link.href);
+            const hostParts = url.hostname.replace(/\.$/, '').toLowerCase().split('.');
+            if (hostParts[hostParts.length - 2] !== 'bilibili') return;
+            const pathname = url.pathname;
             if (!pathname.startsWith('/video/')) return;
             const videoId = pathname.slice('/video/'.length).replace(/\/$/, '');
             const avid = videoId.startsWith('av') ? Number(videoId.slice(2)) : VCUtil.Convert.bv2av(videoId);
-            const part = new URL(link.href).searchParams.get("p") || 1;
+            const part = url.searchParams.get("p") || 1;
             link.href = `https://www.bilibili.com/video/av${avid}${part > 1 ? `?p=${part}` : ''}`;
         });
     },
@@ -173,10 +176,13 @@ VCUtil.Stat = {
         const tidShow = VCUtil.MenuCommand.CurrentAndNextTidShow().current;
         const block = VCUtil.Stat
             .BuildInfoBox(avid)
-            .AddText(`${format.HumanReadableNumber(data.stat.view)} 播放    `)
+            .AddText('播放')
+            .AddText(format.HumanReadableNumber(data.stat.view), true)
             .AddText(`av${avid}`, true)
             .AddText(VCUtil.Convert.av2bv(avid), true)
             .AddText(`cid=${data.pages[part - 1].cid}`, true)
+            .AddText(tidVersion != "v2" ? ((tidVersion === "all" ? "v1 " : "") + (tidShow ? `${format.TnameData(data.tid).Tname}（${data.tid}）` : format.TnameData(data.tid).Tname)) : "")
+            .AddText(tidVersion != "v1" ? ((tidVersion === "all" ? "v2 " : "") + (tidShow ? `${format.TnameDataV2(data.tid_v2).Tname}（${data.tid_v2}）` : format.TnameDataV2(data.tid_v2).Tname)) : "")
             .AddLineBreak();
 
         block.AddText('发布');
@@ -184,23 +190,39 @@ VCUtil.Stat = {
         block.AddLineBreak();
         block.AddText('投稿');
         VCUtil.Stat.FormatTimezoneSlots(block, data.ctime);
-        block
-            .AddLineBreak()
-            .AddText('分区')
-            .AddText(tidVersion != "v2" ? ((tidVersion === "all" ? "v1 " : "") + (tidShow ? `${format.TnameData(data.tid).Tname}（${data.tid}）` : format.TnameData(data.tid).Tname)) : "")
-            .AddText(tidVersion != "v1" ? ((tidVersion === "all" ? "v2 " : "") + (tidShow ? `${format.TnameDataV2(data.tid_v2).Tname}（${data.tid_v2}）` : format.TnameDataV2(data.tid_v2).Tname)) : "")
-            .AddText((data.tid === 30) ? format.VocaloidAchievement(data.stat.view) : format.VocaloidAchievement(data.stat.view)+"（非 VU 区视频）")
-            .AddLineBreak();
+        block.AddLineBreak();
 
-        if (data.tid === 30) {
-            block.AddLink('TDD',`https://tdd.bunnyxt.com/video/av${avid}`)
+        const isInVUZone = data.tid === 30 || data.tid_v2 === 2022;
+        const isInMusicZone = format.TnameData(data.tid).MainTid === 3 || format.TnameDataV2(data.tid_v2).MainTid === 1003;
+        const isCover = /翻唱|cover/i.test(data.title || '');
+        const isVCPArchivementEligible = !isCover || isInMusicZone;
+        let achievementText = '---';
+        if (isInVUZone) {
+            achievementText = format.VocaloidAchievement(data.stat.view);
+        } else if (isVCPArchivementEligible) {
+            achievementText = `${format.VocaloidAchievement(data.stat.view)}(VCP)`;
+        }
+
+        if (isVCPArchivementEligible) {
+            const bvid = VCUtil.Convert.av2bv(avid);
+            const vcpediaParams = new URLSearchParams({
+                search: `insource:/av${avid}|${bvid}/ hastemplate:VOCALOID_Songbox`,
+                title: 'Special:搜索',
+                profile: 'default',
+                fulltext: '1',
+                utm_source: 'U:传输控制协议TCP/vcutils',
+            });
+            block.AddLink('天钿Daily', `https://tdd.bunnyxt.com/video/av${avid}`);
+            block.AddLink('VCPedia', `https://vcpedia.cn/index.php?${vcpediaParams.toString()}`);
         } else {
+            block.AddText('---');
             block.AddText('---');
         }
 
         block.AddLink('封面', data.pic);
         block.AddLink('短链接', `https://b23.tv/av${avid}`);
         block.AddLink('API', url);
+        block.AddText(achievementText);
         VCUtil.Stat.UpdateLayout();
     },
 
