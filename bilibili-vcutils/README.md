@@ -11,12 +11,13 @@
  - 视频 (`video`, url: `/video/*`)
  - 稍后再看 (`watchlater`, url: `/list/watchlater*`)
  - 收藏夹 (`medialist`, url: `list/ml*`)
+ - 活动 (`festival`, url: `/festival/*`)
 
 ## 视频统计信息的内容
  - AV 号、BV 号、CID、视频分区、具体播放量
  - 投稿和发布时间（不同时区）
  - 视频短链接、视频封面下载链接
- - V+ 相关：VOCALOID 歌曲成就（支持 VU 区与 VCP 标准）、[天钿Daily](https://tdd.bunnyxt.com/) 链接、[VCPedia](https://vcpedia.cn/) 链接
+ - V家 相关：VOCALOID 歌曲成就（支持 VU 区与 VCP 标准）、[天钿Daily](https://tdd.bunnyxt.com/) 链接、[VCPedia](https://vcpedia.cn/) 链接
 
 ## 切换时区
 您可以通过插件菜单切换要显示的时区。插件以城市的 IATA 代码来指代时间。
