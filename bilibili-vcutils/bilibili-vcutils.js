@@ -145,6 +145,8 @@ VCUtil.URL = {
 };
 
 VCUtil.Stat = {
+    Cache: {}, // Whether tddaily has the video
+    Original: {}, // If Cache == 1, then whether this video is original: -1 is the undetermined value
     InfoBoxClass: '.vcutil-stat',
     FormatTimezoneSlots: function (block, timestamp) {
         for (let slotId = 0; slotId < VCUtil.ConfigFlags.timezoneSlotsCount; slotId++) {
@@ -181,8 +183,6 @@ VCUtil.Stat = {
             .AddText(`av${avid}`, true)
             .AddText(VCUtil.Convert.av2bv(avid), true)
             .AddText(`cid=${data.pages[part - 1].cid}`, true)
-            .AddText(tidVersion != "v2" ? ((tidVersion === "all" ? "v1 " : "") + (tidShow ? `${format.TnameData(data.tid).Tname}（${data.tid}）` : format.TnameData(data.tid).Tname)) : "")
-            .AddText(tidVersion != "v1" ? ((tidVersion === "all" ? "v2 " : "") + (tidShow ? `${format.TnameDataV2(data.tid_v2).Tname}（${data.tid_v2}）` : format.TnameDataV2(data.tid_v2).Tname)) : "")
             .AddLineBreak();
 
         block.AddText('发布');
@@ -192,18 +192,46 @@ VCUtil.Stat = {
         VCUtil.Stat.FormatTimezoneSlots(block, data.ctime);
         block.AddLineBreak();
 
-        const isInVUZone = data.tid === 30 || data.tid_v2 === 2022;
-        const isInMusicZone = format.TnameData(data.tid).MainTid === 3 || format.TnameDataV2(data.tid_v2).MainTid === 1003;
-        const isCover = /翻唱|cover/i.test(data.title || '');
-        const isVCPArchivementEligible = !isCover || isInMusicZone;
-        let achievementText = '---';
+        block
+            .AddText('分区')
+            .AddText(tidVersion != "v2" ? ((tidVersion === "all" ? "v1 " : "") + (tidShow ? `${format.TnameData(data.tid).Tname}（${data.tid}）` : format.TnameData(data.tid).Tname)) : "")
+            .AddText(tidVersion != "v1" ? ((tidVersion === "all" ? "v2 " : "") + (tidShow ? `${format.TnameDataV2(data.tid_v2).Tname}（${data.tid_v2}）` : format.TnameDataV2(data.tid_v2).Tname)) : "")
+            .AddLineBreak();
+
+        if(VCUtil.Stat.Cache[avid] === undefined) {
+            const tddurl = `https://vc.openwld.com/proxy/api.bunnyxt.com/tdd/v2/video/${avid}`;
+            console.log("[B站视频统计] [Stat] TDDFetchData:", `HTTP GET ${tddurl}`);
+            VCUtil.Stat.Cache[avid] = -1; // This operation is very slow, so we wait for it patiently.
+            const tddresponse = await fetch(tddurl);
+            console.log("[B站视频统计] [Stat] TDDFetchData: Response", tddresponse);
+            const tddresponsetext = await tddresponse.text()
+            VCUtil.Stat.Cache[avid] = !!tddresponsetext;
+            if(tddresponsetext) VCUtil.Stat.Original[avid] = JSON.parse(tddresponsetext).original;
+            document.querySelector(VCUtil.Stat.InfoBoxClass).setAttribute('data-avid', ''); // Force an execution of this function
+            return;
+        }
+        else if (VCUtil.Stat.Cache[avid] == -1) {
+            console.log(`[B站视频统计] [Stat] TDDFetchData: Awaiting Fetch: av${avid}`);
+        }
+        else {
+            console.log(`[B站视频统计] [Stat] TDDFetchData: Using Cached Result: av${avid}: `, VCUtil.Stat.Cache[avid]);
+        }
+        const isInVUZone = data.tid === 30; // VCPedia does NOT acknowledge tidv2 at all
+        const isInMusicZone = format.TnameData(data.tid).MainTid === 3;
+        const isCover = VCUtil.Stat.Original[avid] === 0;
+        const isInTDD = VCUtil.Stat.Cache[avid] > 0;
+        const isVCPAchivementEligible = isInTDD && (!isCover || isInMusicZone);
+        let achievementText = '';
         if (isInVUZone) {
             achievementText = format.VocaloidAchievement(data.stat.view);
-        } else if (isVCPArchivementEligible) {
+        } else if (isVCPAchivementEligible && VCUtil.Stat.Original[avid] === -1 && !isInMusicZone) {
+            achievementText = `${format.VocaloidAchievement(data.stat.view)}(疑似VCP)`;
+        } else if (isVCPAchivementEligible) {
             achievementText = `${format.VocaloidAchievement(data.stat.view)}(VCP)`;
+        } else if (isInTDD) {
+            achievementText = `${format.VocaloidAchievement(data.stat.view)}(非音乐区非原创作品)`;
         }
-
-        if (isVCPArchivementEligible) {
+        if (isInVUZone || isInTDD) {
             const bvid = VCUtil.Convert.av2bv(avid);
             const vcpediaParams = new URLSearchParams({
                 search: `insource:/av${avid}|${bvid}/ hastemplate:VOCALOID_Songbox`,
@@ -212,7 +240,8 @@ VCUtil.Stat = {
                 fulltext: '1',
                 utm_source: 'U:传输控制协议TCP/vcutils',
             });
-            block.AddLink('天钿Daily', `https://tdd.bunnyxt.com/video/av${avid}`);
+            if(isInTDD) block.AddLink('天钿Daily', `https://tdd.bunnyxt.com/video/av${avid}`);
+            else block.AddText('---');
             block.AddLink('VCPedia', `https://vcpedia.cn/index.php?${vcpediaParams.toString()}`);
         } else {
             block.AddText('---');
@@ -222,7 +251,7 @@ VCUtil.Stat = {
         block.AddLink('封面', data.pic);
         block.AddLink('短链接', `https://b23.tv/av${avid}`);
         block.AddLink('API', url);
-        block.AddText(achievementText);
+        if(achievementText) block.AddText(achievementText);
         VCUtil.Stat.UpdateLayout();
     },
 
