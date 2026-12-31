@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BV2AV + 视频统计
 // @description  支持 Safari | 干净 URL | 视频统计 | V 家成就
-// @version      3.3.0
+// @version      3.3.1
 // @license      MIT
 // @author       Joseph Chris <me@josephcz.com>
 // @icon         https://www.bilibili.com/favicon.ico
