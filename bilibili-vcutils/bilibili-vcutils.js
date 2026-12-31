@@ -198,6 +198,8 @@ VCUtil.Stat = {
             .AddText(tidVersion != "v1" ? ((tidVersion === "all" ? "v2 " : "") + (tidShow ? `${format.TnameDataV2(data.tid_v2).Tname}（${data.tid_v2}）` : format.TnameDataV2(data.tid_v2).Tname)) : "")
             .AddLineBreak();
 
+        VCUtil.Stat.UpdateLayout();
+
         if(VCUtil.Stat.Cache[avid] === undefined) {
             const tddurl = `https://vc.openwld.com/proxy/api.bunnyxt.com/tdd/v2/video/${avid}`;
             console.log("[B站视频统计] [Stat] TDDFetchData:", `HTTP GET ${tddurl}`);
